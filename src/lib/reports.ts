@@ -99,7 +99,7 @@ export async function buildReport(supabase: SupabaseClient, params: URLSearchPar
 export async function reportToXlsx(r: Report): Promise<Buffer> {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'עלמא – ניהול מלאי';
+  wb.creator = 'אלמא – ניהול מלאי';
   const ws = wb.addWorksheet('דו״ח', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 4 }] });
 
   ws.addRow([r.title]).font = { bold: true, size: 16 };

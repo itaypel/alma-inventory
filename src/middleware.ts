@@ -36,6 +36,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // הקרון מוגן בסוד משלו; קבצים סטטיים לא צריכים סשן
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|api/cron).*)'],
+  // הקרון מוגן בסוד משלו; קבצים סטטיים (כמו הלוגו בדף הכניסה) לא צריכים סשן
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|api/cron|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)'],
 };

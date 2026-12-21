@@ -35,7 +35,10 @@ export function Dialog({
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', onKey);
-    const first = ref.current?.querySelector<HTMLElement>('input, select, button:not([aria-label="סגירה"])');
+    // data-autofocus קודם – למשל כדי לא לפתוח מקלדת בטלפון כשהשדה הראשון לא העיקר
+    const first =
+      ref.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      ref.current?.querySelector<HTMLElement>('input, select, button:not([aria-label="סגירה"])');
     first?.focus();
     document.body.style.overflow = 'hidden';
     return () => {

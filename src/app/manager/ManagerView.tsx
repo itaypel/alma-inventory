@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition, type ChangeEvent } from 'react';
 import {
   CATEGORIES,
   type ActionResult,
@@ -12,8 +12,10 @@ import {
   type WeeklyReport,
 } from '@/lib/types';
 import { formatDay, formatWhen, money, qtyLabel, stockLabel, stockStatus, TZ, unitValue } from '@/lib/format';
-import { BoxMinusIcon, BoxPlusIcon, DownloadIcon, ReportIcon, SearchIcon } from '@/components/Icons';
+import { imageUrl, resizeImage } from '@/lib/images';
+import { BoxMinusIcon, BoxPlusIcon, CameraIcon, CATEGORY_ICON, DownloadIcon, ImageIcon, ReportIcon, SearchIcon } from '@/components/Icons';
 import { Dialog, Seg, Stepper, useToast } from '@/components/ui';
+import { WhereToBuyDialog, type PastPurchase } from '@/components/WhereToBuy';
 import { archiveProduct, createUser, resetPassword, restock, saveProduct, setActive, takeFor } from './actions';
 
 type Tab = 'inv' | 'log' | 'users';
@@ -21,6 +23,7 @@ type Dlg =
   | { kind: 'product'; product?: Product }
   | { kind: 'take' }
   | { kind: 'restock'; product: Product }
+  | { kind: 'buy'; product: Product }
   | { kind: 'report'; type?: ReportType }
   | { kind: 'password'; name: string; username: string; password: string }
   | null;
@@ -89,6 +92,13 @@ export function ManagerView({ me, products, txs, people, reports, weekSummary, w
     .filter((t) => logCat === 'הכל' || productById.get(t.product_id)?.category === logCat);
 
   const weekStartMs = Date.parse(weekStart);
+
+  /** הספקים שנרשמו במילויים קודמים של מוצר (מתוך 500 התנועות האחרונות) */
+  const pastPurchases = (productId: number): PastPurchase[] =>
+    txs
+      .filter((t) => t.kind === 'restock' && t.product_id === productId && t.note && t.note !== 'מלאי פתיחה')
+      .slice(0, 5)
+      .map((t) => ({ when: formatDay(t.created_at), note: t.note! }));
 
   return (
     <main className="page">
@@ -184,7 +194,7 @@ export function ManagerView({ me, products, txs, people, reports, weekSummary, w
             </div>
           </div>
           <div className="table-box">
-            <table style={{ minWidth: 1120 }}>
+            <table style={{ minWidth: 1240 }}>
               <thead>
                 <tr><th>מוצר</th><th>תחום</th><th>מדף</th><th>יחידה</th><th>במלאי</th><th>מחיר</th><th>שווי במלאי</th><th>מצב</th><th><span className="sr-only">פעולות</span></th></tr>
               </thead>
@@ -194,7 +204,12 @@ export function ManagerView({ me, products, txs, people, reports, weekSummary, w
                   const status = stockStatus(p);
                   return (
                     <tr key={p.id}>
-                      <td><b style={{ fontWeight: 600 }}>{p.name}</b><span className="sub mono">{p.sku ?? '—'}</span></td>
+                      <td>
+                        <div className="prod-cell">
+                          <Thumb product={p} />
+                          <span><b style={{ fontWeight: 600 }}>{p.name}</b><span className="sub mono">{p.sku ?? '—'}</span></span>
+                        </div>
+                      </td>
                       <td>{p.category}</td>
                       <td><span className="shelf-soft">{p.shelf}</span></td>
                       <td style={{ whiteSpace: 'nowrap', fontSize: 14 }}>{p.pack_size > 1 ? `מארז ${p.pack_size}` : 'יחידה'}</td>
@@ -214,6 +229,7 @@ export function ManagerView({ me, products, txs, people, reports, weekSummary, w
                           {!p.archived && (
                             <button type="button" className={status === 'ok' ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'} onClick={() => setDlg({ kind: 'restock', product: p })}>מילוי מלאי</button>
                           )}
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => setDlg({ kind: 'buy', product: p })}>איפה קונים</button>
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => setDlg({ kind: 'product', product: p })}>עריכה</button>
                         </div>
                       </td>
@@ -291,6 +307,7 @@ export function ManagerView({ me, products, txs, people, reports, weekSummary, w
       {dlg?.kind === 'product' && <ProductDialog product={dlg.product} onClose={() => setDlg(null)} onDone={done} />}
       {dlg?.kind === 'take' && <TakeDialog products={active} people={people.filter((p) => p.active)} me={me} onClose={() => setDlg(null)} onDone={done} />}
       {dlg?.kind === 'restock' && <RestockDialog product={dlg.product} onClose={() => setDlg(null)} onDone={done} />}
+      {dlg?.kind === 'buy' && <WhereToBuyDialog product={dlg.product} past={pastPurchases(dlg.product.id)} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'report' && <ReportDialog initial={dlg.type ?? 'week'} products={active} weekSummary={weekSummary} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'password' && (
         <Dialog
@@ -422,7 +439,74 @@ function UsersTab({
   );
 }
 
+function Thumb({ product: p }: { product: Product }) {
+  const src = imageUrl(p.image_path, 'thumb');
+  const Icon = CATEGORY_ICON[p.category];
+  return <span className="thumb" aria-hidden="true">{src ? <img src={src} alt="" loading="lazy" /> : <Icon size={20} />}</span>;
+}
+
 /* ---------------------------------------------------------------- product add / edit */
+
+type NewPhoto = { image: Blob; thumb: Blob; url: string };
+
+function PhotoField({
+  current,
+  photo,
+  removed,
+  onPhoto,
+  onRemove,
+  onError,
+}: {
+  current: string | null;
+  photo: NewPhoto | null;
+  removed: boolean;
+  onPhoto: (p: NewPhoto) => void;
+  onRemove: () => void;
+  onError: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const preview = photo?.url ?? (removed ? null : current);
+
+  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const [image, thumb] = await Promise.all([resizeImage(file, 1400), resizeImage(file, 360, 0.78)]);
+      onPhoto({ image, thumb, url: URL.createObjectURL(image) });
+    } catch {
+      onError('לא הצלחנו לקרוא את התמונה. נסו לצלם שוב או לבחור קובץ JPG.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="field">
+      <span className="label" id="photo-lbl">תמונה של הפריט</span>
+      <div className="photo-pick" role="group" aria-labelledby="photo-lbl">
+        <div className="photo-preview">
+          {preview ? <img src={preview} alt="תצוגה מקדימה של התמונה" /> : <span><ImageIcon size={26} /><small>{busy ? 'מכין תמונה…' : 'אין תמונה'}</small></span>}
+        </div>
+        <div className="photo-btns">
+          <label className="btn btn-dark btn-sm file-btn">
+            <CameraIcon size={18} />
+            {preview ? 'צילום חדש' : 'צילום'}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} disabled={busy} />
+          </label>
+          <label className="btn btn-outline btn-sm file-btn">
+            <ImageIcon size={18} />
+            מהגלריה
+            <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} />
+          </label>
+          {preview && <button type="button" className="btn-link" style={{ paddingInline: 0 }} onClick={onRemove}>הסרת התמונה</button>}
+        </div>
+      </div>
+      <span className="hint">בטלפון ״צילום״ פותח את המצלמה. התמונה מוקטנת אוטומטית ונשמרת בלחיצה על שמירה.</span>
+    </div>
+  );
+}
 
 function ProductDialog({ product, onClose, onDone }: { product?: Product; onClose: () => void; onDone: (r: ActionResult) => void }) {
   const editing = !!product;
@@ -435,8 +519,12 @@ function ProductDialog({ product, onClose, onDone }: { product?: Product; onClos
   const [price, setPrice] = useState(product ? String(product.price) : '');
   const [qty, setQty] = useState('0');
   const [min, setMin] = useState(product ? String(product.pack_size > 1 ? Math.round(product.min_units / product.pack_size) : product.min_units) : '0');
+  const [photo, setPhoto] = useState<NewPhoto | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState('');
+
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
   const isPack = type === 'pack';
   const packN = isPack ? Math.max(2, pack || 2) : 1;
@@ -447,6 +535,13 @@ function ProductDialog({ product, onClose, onDone }: { product?: Product; onClos
   const submit = () =>
     start(async () => {
       setErr('');
+      const media = new FormData();
+      if (photo) {
+        media.set('image', photo.image, 'photo.jpg');
+        media.set('thumb', photo.thumb, 'thumb.jpg');
+      } else if (photoRemoved) {
+        media.set('removeImage', '1');
+      }
       const res = await saveProduct({
         id: product?.id,
         category,
@@ -457,7 +552,7 @@ function ProductDialog({ product, onClose, onDone }: { product?: Product; onClos
         price: priceN,
         min_units: minN * packN,
         initial_units: editing ? 0 : qtyN * packN,
-      });
+      }, media);
       if (!res.ok) setErr(res.error);
       else onDone(res);
     });
@@ -493,6 +588,14 @@ function ProductDialog({ product, onClose, onDone }: { product?: Product; onClos
         <label htmlFor="pName">שם המוצר</label>
         <input id="pName" className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
+      <PhotoField
+        current={imageUrl(product?.image_path)}
+        photo={photo}
+        removed={photoRemoved}
+        onPhoto={(p) => { setPhoto(p); setPhotoRemoved(false); setErr(''); }}
+        onRemove={() => { setPhoto(null); setPhotoRemoved(true); }}
+        onError={setErr}
+      />
       <div className="form-grid">
         <div className="field">
           <label htmlFor="pSku">מק״ט</label>

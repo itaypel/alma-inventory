@@ -7,13 +7,13 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'עלמא · ניהול מלאי',
+  title: 'אלמא · ניהול מלאי',
   description: 'מערכת ניהול מלאי – אינסטלציה, מיזוג וחשמל',
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#17191c' },
-    { media: '(prefers-color-scheme: dark)', color: '#0c0d0e' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#1d1a16' },
   ],
 };
 

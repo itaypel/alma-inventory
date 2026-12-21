@@ -13,7 +13,7 @@ export default async function EmployeePage() {
   const [{ data: products }, { data: mine }] = await Promise.all([
     supabase
       .from('products')
-      .select('id, category, name, sku, shelf, pack_size, price, stock_units, min_units, archived')
+      .select('id, category, name, sku, shelf, pack_size, price, stock_units, min_units, archived, image_path')
       .eq('archived', false)
       .order('shelf'),
     supabase

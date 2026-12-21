@@ -1,11 +1,12 @@
 'use server';
 
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CATEGORIES, type ActionResult, type Category } from '@/lib/types';
 import { isValidUsername, usernameToEmail } from '@/lib/format';
+import { IMAGE_BUCKET, thumbPath } from '@/lib/images';
 
 async function requireManager() {
   const supabase = await createClient();
@@ -46,7 +47,50 @@ export interface ProductInput {
   initial_units?: number;
 }
 
-export async function saveProduct(input: ProductInput): Promise<ActionResult> {
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE = 4 * 1024 * 1024;
+
+function pickImage(media: FormData | undefined, key: string) {
+  const f = media?.get(key);
+  if (!f || typeof f === 'string' || f.size === 0) return null;
+  if (!IMAGE_TYPES.includes(f.type)) throw new Error('התמונה צריכה להיות JPG, PNG או WEBP');
+  if (f.size > MAX_IMAGE) throw new Error('התמונה גדולה מדי (עד 4MB)');
+  return f;
+}
+
+/** מחליף או מסיר את התמונה של מוצר. העלאה דרך service role – רק אחרי requireManager. */
+async function applyImage(supabase: Awaited<ReturnType<typeof createClient>>, productId: number, media?: FormData) {
+  const image = pickImage(media, 'image');
+  const thumb = pickImage(media, 'thumb');
+  const remove = media?.get('removeImage') === '1';
+  if (!image && !remove) return;
+
+  const { data: current, error: readErr } = await supabase.from('products').select('image_path').eq('id', productId).single();
+  if (readErr) throw new Error(readErr.code === '42703' ? 'צריך להריץ קודם את עדכון מסד הנתונים לתמונות (supabase/update-photos.sql)' : readErr.message);
+  const old = current?.image_path as string | null;
+  const storage = createAdminClient().storage.from(IMAGE_BUCKET);
+
+  let path: string | null = null;
+  if (image) {
+    path = `${productId}/${randomUUID()}.jpg`;
+    const up = await storage.upload(path, image, { contentType: image.type, cacheControl: '31536000' });
+    if (up.error) throw new Error('העלאת התמונה נכשלה: ' + up.error.message);
+    const upT = await storage.upload(thumbPath(path), thumb ?? image, { contentType: (thumb ?? image).type, cacheControl: '31536000' });
+    if (upT.error) {
+      await storage.remove([path]);
+      throw new Error('העלאת התמונה נכשלה: ' + upT.error.message);
+    }
+  }
+
+  const { error } = await supabase.from('products').update({ image_path: path }).eq('id', productId);
+  if (error) {
+    if (path) await storage.remove([path, thumbPath(path)]);
+    throw new Error(error.message);
+  }
+  if (old) await storage.remove([old, thumbPath(old)]);
+}
+
+export async function saveProduct(input: ProductInput, media?: FormData): Promise<ActionResult> {
   return run(async () => {
     const { supabase } = await requireManager();
     const name = input.name.trim();
@@ -68,6 +112,7 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult> {
     if (input.id) {
       const { error } = await supabase.from('products').update(row).eq('id', input.id);
       if (error) throw new Error(error.code === '23505' ? 'המק״ט הזה כבר קיים' : error.message);
+      await applyImage(supabase, input.id, media);
       return `עודכן: ${name}`;
     }
 
@@ -77,6 +122,12 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult> {
     if (units > 0) {
       const { error: e2 } = await supabase.rpc('restock_product', { p_product_id: data.id, p_units: units, p_note: 'מלאי פתיחה' });
       if (e2) throw new Error(e2.message);
+    }
+    try {
+      await applyImage(supabase, data.id, media);
+    } catch (e) {
+      // המוצר כבר נשמר – לא מחזירים שגיאה, אחרת לחיצה נוספת על ״הוספה״ תיצור אותו פעמיים
+      return `נוסף: ${name} – אבל התמונה לא נשמרה (${e instanceof Error ? e.message : 'שגיאה'}). אפשר להוסיף אותה מ״עריכה״.`;
     }
     return `נוסף ל${row.category}: ${name}`;
   });

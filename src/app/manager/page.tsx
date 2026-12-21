@@ -11,7 +11,7 @@ export default async function ManagerPage() {
   const [products, txs, people, reports, summary, weekStart] = await Promise.all([
     supabase
       .from('products')
-      .select('id, category, name, sku, shelf, pack_size, price, stock_units, min_units, archived')
+      .select('id, category, name, sku, shelf, pack_size, price, stock_units, min_units, archived, image_path')
       .order('category')
       .order('shelf'),
     supabase

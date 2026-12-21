@@ -1,4 +1,3 @@
-import { BoxIcon } from '@/components/Icons';
 import { LoginForm } from './LoginForm';
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -6,13 +5,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="login">
       <section className="login-hero">
-        <div className="brand">
-          <span className="brand-mark"><BoxIcon size={24} /></span>
-          <div className="login-brand">
-            <b>עלמא</b>
-            <span>הנדסת מיזוג אוויר</span>
-          </div>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="login-logo" src="/alma-logo.svg" alt="אלמא הנדסת מ.א בע״מ" width={722} height={284} />
         <div className="login-pitch">
           <h1>כל מכשיר וכל בלון גז – יודעים אצל מי הם.</h1>
           <p>

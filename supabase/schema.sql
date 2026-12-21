@@ -1,5 +1,5 @@
 -- =====================================================================
--- עלמא – מערכת ניהול מלאי · סכמת מסד נתונים ל-Supabase
+-- אלמא – מערכת ניהול מלאי · סכמת מסד נתונים ל-Supabase
 -- להריץ פעם אחת: Supabase → SQL Editor → New query → להדביק → Run
 -- =====================================================================
 
@@ -25,6 +25,7 @@ create table if not exists public.products (
   stock_units  integer not null default 0 check (stock_units >= 0),    -- המלאי נספר תמיד ביחידות
   min_units    integer not null default 0 check (min_units >= 0),
   archived     boolean not null default false,
+  image_path   text,                                                   -- תמונה ב-Storage (product-images)
   created_at   timestamptz not null default now()
 );
 
@@ -236,7 +237,7 @@ create policy "weekly_reports: manager" on public.weekly_reports
 -- המלאי עצמו (stock_units) משתנה רק דרך הפונקציות, כדי שכל שינוי יירשם ביומן
 revoke insert, update, delete on public.products from anon, authenticated;
 grant insert (category, name, sku, shelf, pack_size, price, min_units) on public.products to authenticated;
-grant update (category, name, sku, shelf, pack_size, price, min_units, archived) on public.products to authenticated;
+grant update (category, name, sku, shelf, pack_size, price, min_units, archived, image_path) on public.products to authenticated;
 revoke insert, update, delete on public.transactions, public.profiles, public.weekly_reports from anon, authenticated;
 
 -- אין מדיניות insert/update/delete ל-transactions ול-profiles:
@@ -248,3 +249,9 @@ revoke all on function public.takes_summary(timestamptz, timestamptz) from publi
 grant execute on function public.take_product(bigint, integer, text, uuid) to authenticated;
 grant execute on function public.restock_product(bigint, integer, text) to authenticated;
 grant execute on function public.takes_summary(timestamptz, timestamptz) to authenticated, service_role;
+
+-- ---------- תמונות מוצרים ----------
+-- דלי ציבורי לקריאה: הכתובת של כל תמונה אקראית וארוכה. העלאה ומחיקה רק בשרת, אחרי בדיקה שהמשתמש מנהל.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images', 'product-images', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;

@@ -26,7 +26,9 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         <PrintButton />
         <Link href="/manager" className="btn btn-outline">חזרה ללוח</Link>
       </div>
-      <h1>עלמא · {report.title}</h1>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="print-logo" src="/alma-logo.svg" alt="אלמא הנדסת מ.א בע״מ" width={722} height={284} />
+      <h1>{report.title}</h1>
       <p className="muted" style={{ marginTop: 0 }}>{report.subtitle}</p>
       <table>
         <thead>

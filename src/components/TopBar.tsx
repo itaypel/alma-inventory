@@ -1,5 +1,5 @@
 import { signOut } from '@/app/actions';
-import { BoxIcon, LogoutIcon } from './Icons';
+import { LogoutIcon } from './Icons';
 import type { Profile } from '@/lib/types';
 
 export function TopBar({ profile }: { profile: Profile }) {
@@ -13,8 +13,8 @@ export function TopBar({ profile }: { profile: Profile }) {
     <header className="topbar">
       <div className="topbar-in">
         <div className="brand">
-          <span className="brand-mark"><BoxIcon /></span>
-          <span className="brand-name">עלמא</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-logo" src="/alma-mark.svg" alt="אלמא" width={118} height={40} />
           {isManager ? <span className="brand-badge">מנהל</span> : <span className="brand-tag">לקיחה מהמחסן</span>}
         </div>
         <div className="who">

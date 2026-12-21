@@ -22,6 +22,7 @@ export interface Product {
   stock_units: number;
   min_units: number;
   archived: boolean;
+  image_path: string | null;
 }
 
 export interface Transaction {

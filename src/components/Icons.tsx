@@ -53,5 +53,20 @@ export const HvacIcon = ({ size }: P) => (
 export const BoltIcon = ({ size }: P) => (
   <svg {...base(size)} strokeWidth={1.8}><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
 );
+export const CameraIcon = ({ size }: P) => (
+  <svg {...base(size)} strokeWidth={1.8}><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="4" /></svg>
+);
+export const ImageIcon = ({ size }: P) => (
+  <svg {...base(size)} strokeWidth={1.8}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
+);
+export const StoreIcon = ({ size }: P) => (
+  <svg {...base(size)} strokeWidth={1.8}><path d="M4 10v10h16V10" /><path d="M3 10l2-6h14l2 6" /><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M10 20v-5h4v5" /></svg>
+);
+export const PinIcon = ({ size }: P) => (
+  <svg {...base(size)} strokeWidth={1.8}><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>
+);
+export const ExternalIcon = ({ size }: P) => (
+  <svg {...base(size)}><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+);
 
 export const CATEGORY_ICON = { 'אינסטלציה': PlumbIcon, 'מיזוג': HvacIcon, 'חשמל': BoltIcon } as const;

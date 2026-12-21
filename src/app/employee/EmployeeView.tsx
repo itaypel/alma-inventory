@@ -5,12 +5,15 @@ import { CATEGORIES, type Category, type Product, type Transaction } from '@/lib
 import { formatWhen, qtyLabel, stockLabel, stockStatus } from '@/lib/format';
 import { CATEGORY_ICON, PlusIcon, SearchIcon } from '@/components/Icons';
 import { Dialog, Seg, StatusTag, Stepper, useToast } from '@/components/ui';
+import { WhereToBuyDialog } from '@/components/WhereToBuy';
+import { imageUrl } from '@/lib/images';
 import { takeProduct } from './actions';
 
 export function EmployeeView({ products, mine }: { products: Product[]; mine: Transaction[] }) {
   const [cat, setCat] = useState<Category>('מיזוג');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Product | null>(null);
+  const [buying, setBuying] = useState<Product | null>(null);
   const toast = useToast();
 
   const query = q.trim().toLowerCase();
@@ -69,17 +72,25 @@ export function EmployeeView({ products, mine }: { products: Product[]; mine: Tr
             {shown.map((p) => {
               const st = stockLabel(p);
               const status = stockStatus(p);
+              const thumb = imageUrl(p.image_path, 'thumb');
+              const Icon = CATEGORY_ICON[p.category];
               return (
                 <article key={p.id} className="pcard">
                   <div className="pcard-top">
                     <span className="shelf">מדף {p.shelf}</span>
                     <StatusTag status={status} />
                   </div>
-                  <div>
-                    <h3>{p.name}</h3>
-                    <span className="pcard-meta">{[p.sku, p.category].filter(Boolean).join(' · ')}</span>
+                  <div className="pcard-id">
+                    <span className="thumb thumb-md" aria-hidden="true">{thumb ? <img src={thumb} alt="" loading="lazy" /> : <Icon size={24} />}</span>
+                    <div>
+                      <h3>{p.name}</h3>
+                      <span className="pcard-meta">{[p.sku, p.category].filter(Boolean).join(' · ')}</span>
+                    </div>
                   </div>
-                  <span className="pcard-unit">{p.pack_size > 1 ? `מארז · ${p.pack_size} יח׳ במארז` : 'נלקח ביחידה'}</span>
+                  <div className="pcard-row">
+                    <span className="pcard-unit">{p.pack_size > 1 ? `מארז · ${p.pack_size} יח׳ במארז` : 'נלקח ביחידה'}</span>
+                    <button type="button" className="btn-link pcard-buy" onClick={() => setBuying(p)} aria-label={`איפה קונים ${p.name}`}>איפה קונים?</button>
+                  </div>
                   <div className="pcard-bottom">
                     <div className="pcard-stock">
                       <small>במלאי</small>
@@ -133,6 +144,7 @@ export function EmployeeView({ products, mine }: { products: Product[]; mine: Tr
           onDone={(msg) => { toast.show(msg); setPicked(null); }}
         />
       )}
+      {buying && <WhereToBuyDialog product={buying} onClose={() => setBuying(null)} />}
       {toast.node}
     </main>
   );
@@ -172,6 +184,7 @@ function TakeDialog({ product: p, onClose, onDone }: { product: Product; onClose
       }
     >
       {err && <div className="form-error" role="alert">{err}</div>}
+      {p.image_path && <img className="dlg-photo" src={imageUrl(p.image_path)!} alt={`תמונה של ${p.name}`} />}
       {isPack && (
         <div className="field">
           <span className="label">לוקח</span>
